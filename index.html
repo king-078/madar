@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مدار</title>
+<meta name="claude:search" content="لعبة أركيد بنقرة واحدة اسمها مدار. تتحكم بنقطة مضيئة تدور حول مدارين، تبدّل بينهما لتتفادى العوائق وتجمع النجوم. تصميم نيون داكن سريع الإيقاع يشبه ألعاب الجوال مثل Orbit وTap games.">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#05050f;--ink:#f2f4ff;--mut:#9aa3c7;--a:#6df2ff;--b:#ff5fd2;color-scheme:dark;box-sizing:border-box}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Tajawal",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));background:rgba(4,4,14,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .3s}
+.ov.h{opacity:0;pointer-events:none}
+.card{text-align:center;max-width:340px}
+h1{font-size:4.6rem;margin:0;font-weight:800;line-height:1.1;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);margin:6px 0 22px;font-weight:500}
+.big{font-size:3.6rem;font-weight:800;line-height:1;margin:4px 0}
+.btn{border:0;border-radius:99px;padding:14px 38px;font:800 1.15rem inherit;font-family:inherit;color:#05050f;background:linear-gradient(90deg,var(--a),var(--b));cursor:pointer;box-shadow:0 0 28px rgba(109,242,255,.35)}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid rgba(255,255,255,.25);box-shadow:none;margin-top:10px;padding:10px 28px;font-size:1rem}
+.btn:active{transform:scale(.97)}
+:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+#bs{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));inset-inline:0;text-align:center;color:var(--mut);font-weight:500;pointer-events:none}
+#mu{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));inset-inline-start:12px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:var(--ink);font-size:1.1rem;cursor:pointer;z-index:5}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bs">🏆 الأفضل: 0</div>
+<button id="mu" aria-label="الصوت">🔊</button>
+<div class="ov" id="ui"><div class="card">
+ <h1 id="t">مدار</h1>
+ <div class="big" id="sc" hidden></div>
+ <p class="sub" id="sb">اضغط للتبديل بين المدارين. تفادَ العوائق واجمع النجوم.</p>
+ <button class="btn" id="go">ابدأ اللعب</button><br>
+ <button class="btn alt" id="sh" hidden>شارك نتيجتك</button>
+</div></div>
+<script>
+(function(){
+var cv=document.getElementById("c"),x=cv.getContext("2d"),$=function(i){return document.getElementById(i)};
+var W,H,D,X0,Y0,U,R=[0,0];
+function rs(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;X0=W/2;Y0=H*.46;U=Math.min(W,H*.78);R=[U*.25,U*.42]}
+addEventListener("resize",rs);rs();
+var RM=matchMedia("(prefers-reduced-motion:reduce)").matches,best=0,mute=false,ac=null;
+try{best=+localStorage.getItem("madar-best")||0;mute=localStorage.getItem("madar-mute")==="1"}catch(e){}
+var st="menu",th=-1.57,pr=R[0],ot=0,om=1.7,obs=[],sts=[],parts=[],trail=[],score=0,combo=0,shake=0,hue=200,lastEnd=0,lastOrb=0,t0=0,deadT=0,nb=false,PX=0,PY=0;
+var bg=[];for(var i=0;i<70;i++)bg.push([Math.random()*6.283,Math.random(),Math.random()*1.6+.4,Math.random()*.2+.05]);
+function bestTxt(){$("bs").textContent="🏆 الأفضل: "+best}bestTxt();
+function mtxt(){$("mu").textContent=mute?"🔇":"🔊"}mtxt();
+function beep(f,d,ty,v){if(mute||!ac)return;try{var o=ac.createOscillator(),g=ac.createGain();o.type=ty||"sine";o.frequency.value=f;g.gain.setValueAtTime(v||.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function pop(px,py,c,n){for(var i=0;i<n;i++){var a=Math.random()*6.283,v=60+Math.random()*180;parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.7+Math.random()*.4,c:c})}}
+function reset(){th=-1.57;pr=R[0];ot=0;om=1.7;obs=[];sts=[];parts=[];trail=[];score=0;combo=0;shake=0;lastEnd=th+1.6;lastOrb=0;nb=false;st="play";$("ui").classList.add("h")}
+function startG(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(e){}reset()}
+function spawn(){var df=Math.min(score/70,1),w=.36+Math.random()*.3,o=Math.random()<.4?lastOrb:1-lastOrb,g=Math.max(.5,1.15-df*.55)+Math.random()*.35;if(o!==lastOrb)g=Math.max(g,.72);
+ var s=lastEnd+g;if(Math.random()<.55)sts.push({a:(lastEnd+s)/2,o:1-o});obs.push({a:s+w/2,w:w,o:o,p:0});lastEnd=s+w;lastOrb=o}
+function die(){st="dead";deadT=0;shake=RM?0:14;pop(PX,PY,"#ff5fd2",36);pop(PX,PY,"#ffffff",14);beep(120,.5,"sawtooth",.12);if(navigator.vibrate)navigator.vibrate(120);
+ if(score>best){best=score;nb=true;bestTxt();try{localStorage.setItem("madar-best",best)}catch(e){}}}
+function over(){st="over";$("t").textContent=nb?"رقم قياسي جديد 🏆":"انتهت اللعبة";$("t").style.fontSize="2.2rem";$("sc").hidden=false;$("sc").textContent=score;$("sb").textContent="أفضل نتيجة: "+best;$("go").textContent="العب مرة ثانية";$("sh").hidden=!navigator.share;$("ui").classList.remove("h")}
+function upd(dt){
+ hue+=(200+score*6-hue)*Math.min(1,dt*3);
+ if(st==="menu"||st==="over"){th+=1.1*dt;pr+=(R[0]+(R[1]-R[0])*(.5+.5*Math.sin(t0*.7))-pr)*dt*2}
+ else if(st==="play"){
+  om=1.7+Math.min(score,90)*.016;th+=om*dt;pr+=(R[ot]-pr)*Math.min(1,dt*14);
+  while(lastEnd<th+2.9)spawn();
+  PX=X0+Math.cos(th)*pr;PY=Y0+Math.sin(th)*pr;
+  for(var i=obs.length-1;i>=0;i--){var o=obs[i];
+   if(Math.abs(pr-R[o.o])<13&&Math.abs(th-o.a)<o.w/2+.04){die();return}
+   if(!o.p&&th>o.a+o.w/2){o.p=1;score++;beep(300+Math.min(score,40)*6,.06,"triangle",.05)}
+   if(th>o.a+o.w/2+1.2)obs.splice(i,1)}
+  for(i=sts.length-1;i>=0;i--){var s=sts[i];
+   if(Math.abs(pr-R[s.o])<16&&Math.abs(th-s.a)<.16){sts.splice(i,1);combo++;score+=3;pop(X0+Math.cos(s.a)*R[s.o],Y0+Math.sin(s.a)*R[s.o],"#7df5ff",16);beep(520+combo*70,.12,"sine",.09)}
+   else if(th>s.a+.25){sts.splice(i,1);combo=0}}
+ }else if(st==="dead"){deadT+=dt;if(deadT>.8)over()}
+ PX=X0+Math.cos(th)*pr;PY=Y0+Math.sin(th)*pr;
+ if(st==="menu"||st==="play"){trail.unshift([PX,PY]);if(trail.length>16)trail.pop()}
+ parts.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98;p.vy*=.98;p.l-=dt});parts=parts.filter(function(p){return p.l>0});
+}
+function draw(){
+ x.setTransform(D,0,0,D,0,0);
+ var sx=shake?(Math.random()-.5)*shake:0,sy=shake?(Math.random()-.5)*shake:0;shake*=.9;if(shake<.3)shake=0;
+ var g=x.createRadialGradient(X0,Y0,0,X0,Y0,Math.max(W,H)*.8);g.addColorStop(0,"hsl("+hue+",55%,16%)");g.addColorStop(1,"#04040c");x.fillStyle=g;x.fillRect(0,0,W,H);
+ x.save();x.translate(sx,sy);x.shadowBlur=0;
+ bg.forEach(function(b){var a=b[0]+t0*b[3]*.3,d=b[1]*Math.max(W,H)*.75;x.fillStyle="rgba(255,255,255,"+(.15+.3*b[1])+")";x.beginPath();x.arc(X0+Math.cos(a)*d,Y0+Math.sin(a)*d,b[2],0,6.283);x.fill()});
+ x.lineWidth=2;x.strokeStyle="rgba(255,255,255,.14)";R.forEach(function(r){x.beginPath();x.arc(X0,Y0,r,0,6.283);x.stroke()});
+ var cp=1+.04*Math.sin(t0*3);x.fillStyle="hsla("+hue+",90%,60%,.1)";x.beginPath();x.arc(X0,Y0,R[0]*.62*cp,0,6.283);x.fill();x.strokeStyle="hsla("+hue+",90%,65%,.5)";x.stroke();
+ x.lineCap="round";x.shadowBlur=18;
+ obs.forEach(function(o){var c="hsl("+(hue+150)+",100%,64%)";x.strokeStyle=c;x.shadowColor=c;x.lineWidth=U*.035;x.globalAlpha=o.p?.35:1;x.beginPath();x.arc(X0,Y0,R[o.o],o.a-o.w/2,o.a+o.w/2);x.stroke()});
+ x.globalAlpha=1;
+ sts.forEach(function(s){var px=X0+Math.cos(s.a)*R[s.o],py=Y0+Math.sin(s.a)*R[s.o],r=U*.026*(1+.15*Math.sin(t0*6+s.a));x.fillStyle="#7df5ff";x.shadowColor="#7df5ff";x.beginPath();x.moveTo(px,py-r*1.4);x.lineTo(px+r,py);x.lineTo(px,py+r*1.4);x.lineTo(px-r,py);x.closePath();x.fill()});
+ if(st==="menu"||st==="play"){x.shadowBlur=0;trail.forEach(function(p,i){x.globalAlpha=(1-i/trail.length)*.5;x.fillStyle="#fff";x.beginPath();x.arc(p[0],p[1],U*.022*(1-i/trail.length),0,6.283);x.fill()});x.globalAlpha=1;x.shadowBlur=24;x.shadowColor="#fff";x.fillStyle="#fff";x.beginPath();x.arc(PX,PY,U*.028,0,6.283);x.fill()}
+ x.shadowBlur=6;parts.forEach(function(p){x.globalAlpha=Math.min(1,p.l*1.5);x.fillStyle=p.c;x.shadowColor=p.c;x.fillRect(p.x,p.y,3.5,3.5)});x.globalAlpha=1;
+ x.restore();x.shadowBlur=0;x.textAlign="center";x.textBaseline="middle";
+ if(st==="play"||st==="dead"){x.fillStyle="#fff";x.font="800 "+(U*.17)+"px Tajawal,system-ui,sans-serif";x.fillText(score,X0,Y0);
+  if(combo>=2&&st==="play"){x.fillStyle="#7df5ff";x.font="800 "+(U*.045)+"px Tajawal,system-ui,sans-serif";x.fillText("×"+combo,X0,Y0+U*.12)}}
+}
+function tap(){if(st==="play"){ot=1-ot;beep(ot?420:360,.05,"square",.03)}}
+cv.addEventListener("pointerdown",function(e){e.preventDefault();tap()});
+addEventListener("keydown",function(e){if(e.code==="Space"||e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(st==="play")tap();else if(st==="menu"||st==="over")startG()}});
+document.addEventListener("contextmenu",function(e){e.preventDefault()});
+$("go").onclick=startG;
+$("mu").onclick=function(){mute=!mute;mtxt();try{localStorage.setItem("madar-mute",mute?"1":"0")}catch(e){}};
+$("sh").onclick=function(){if(navigator.share)navigator.share({text:"جبت "+score+" نقطة في لعبة مدار 🪐 تقدر تغلبني؟",url:location.href}).catch(function(){})};
+var last=0;function loop(ts){var dt=Math.min(.05,(ts-last)/1000||0);last=ts;t0+=dt;upd(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
